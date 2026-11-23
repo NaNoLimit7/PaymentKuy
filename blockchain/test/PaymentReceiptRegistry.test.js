@@ -5,9 +5,9 @@ const { time } = require("@nomicfoundation/hardhat-network-helpers");
 /**
  * Test Suite: PaymentReceiptRegistry
  * Covers all 3 transaction scenarios required by FILKOM UB course rubric:
- *   ✅ Scenario 1 — Successful Settlement (recordReceipt + verifyReceipt)
- *   ❌ Scenario 2 — Failed/Denied Payment (updateStatus → FAILED)
- *   ⏰ Scenario 3 — Expired Session (updateStatus → EXPIRED)
+ *   - Scenario 1 — Successful Settlement (recordReceipt + verifyReceipt)
+ *   - Scenario 2 — Failed/Denied Payment (updateStatus -> FAILED)
+ *   - Scenario 3 — Expired Session (updateStatus -> EXPIRED)
  */
 describe("PaymentReceiptRegistry", function () {
   // ─── Fixtures ──────────────────────────────────────────────────────────────
@@ -51,7 +51,7 @@ describe("PaymentReceiptRegistry", function () {
 
   // ─── Scenario 1: Successful Settlement ────────────────────────────────────
 
-  describe("✅ Scenario 1 — Successful Settlement", function () {
+  describe("Scenario 1 — Successful Settlement", function () {
     it("Should record a receipt and emit ReceiptRecorded event", async function () {
       const { registry, gateway } = await deployFixture();
 
@@ -140,7 +140,7 @@ describe("PaymentReceiptRegistry", function () {
 
   // ─── Scenario 2: Failed/Denied Payment ───────────────────────────────────
 
-  describe("❌ Scenario 2 — Failed / Denied Payment", function () {
+  describe("Scenario 2 — Failed / Denied Payment", function () {
     it("Should update a PENDING order to FAILED and emit StatusUpdated", async function () {
       const { registry, gateway } = await deployFixture();
 
@@ -226,7 +226,7 @@ describe("PaymentReceiptRegistry", function () {
 
   // ─── Scenario 3: Expired Session ─────────────────────────────────────────
 
-  describe("⏰ Scenario 3 — Expired Session", function () {
+  describe("Scenario 3 — Expired Session", function () {
     it("Should revert verification for a tampered receipt (amount mismatch)", async function () {
       const { registry, gateway } = await deployFixture();
 
@@ -270,7 +270,7 @@ describe("PaymentReceiptRegistry", function () {
 
   // ─── Verification (Public Audit) ──────────────────────────────────────────
 
-  describe("🔍 Public Audit — verifyReceipt", function () {
+  describe("Public Audit — verifyReceipt", function () {
     it("Anyone (even stranger) can verify a receipt", async function () {
       const { registry, gateway, stranger } = await deployFixture();
 
@@ -308,7 +308,7 @@ describe("PaymentReceiptRegistry", function () {
 
   // ─── Access Control ───────────────────────────────────────────────────────
 
-  describe("🔐 Access Control — Gateway Authorization", function () {
+  describe("Access Control — Gateway Authorization", function () {
     it("Owner can authorize a new gateway", async function () {
       const { registry, owner, buyer } = await deployFixture();
 
@@ -360,7 +360,7 @@ describe("PaymentReceiptRegistry", function () {
 
   // ─── Edge Cases ───────────────────────────────────────────────────────────
 
-  describe("🧪 Edge Cases", function () {
+  describe("Edge Cases", function () {
     it("Should handle large amounts (Rp 100.000.000)", async function () {
       const { registry, gateway } = await deployFixture();
 

@@ -5,16 +5,16 @@
 
 const http = require('http');
 const path = require('path');
-const fs   = require('fs');
+const fs = require('fs');
 require('dotenv').config({ path: path.resolve(__dirname, '.env'), override: true });
 const { ethers } = require('ethers');
 
 // ── Configuration ─────────────────────────────────────────────────────────────
-const PORT  = process.env.BLOCKCHAIN_SERVICE_PORT || 3001;
-const HOST  = '127.0.0.1';
+const PORT = process.env.BLOCKCHAIN_SERVICE_PORT || 3001;
+const HOST = '127.0.0.1';
 const TOKEN = process.env.BLOCKCHAIN_SERVICE_TOKEN || 'pk_internal_service_token_sepolia_2026';
 
-const rpcUrl     = process.env.SEPOLIA_RPC_URL;
+const rpcUrl = process.env.SEPOLIA_RPC_URL;
 const privateKey = process.env.DEPLOYER_PRIVATE_KEY;
 
 if (!rpcUrl || !privateKey) {
@@ -24,15 +24,15 @@ if (!rpcUrl || !privateKey) {
 
 // ── Contract Artifact & Deployments ───────────────────────────────────────────
 const deploymentsPath = path.join(__dirname, 'deployments/sepolia.json');
-const artifactPath    = path.join(__dirname, 'artifacts/contracts/PaymentReceiptRegistry.sol/PaymentReceiptRegistry.json');
+const artifactPath = path.join(__dirname, 'artifacts/contracts/PaymentReceiptRegistry.sol/PaymentReceiptRegistry.json');
 
 let contractAddress, abi;
 try {
     const deployments = JSON.parse(fs.readFileSync(deploymentsPath, 'utf8'));
-    contractAddress   = process.env.CONTRACT_ADDRESS || deployments.contractAddress;
+    contractAddress = process.env.CONTRACT_ADDRESS || deployments.contractAddress;
 
     const artifact = JSON.parse(fs.readFileSync(artifactPath, 'utf8'));
-    abi            = artifact.abi;
+    abi = artifact.abi;
 } catch (e) {
     console.error(' [ERROR] Gagal memuat artifact kontrak:', e.message);
     process.exit(1);
@@ -40,7 +40,7 @@ try {
 
 // ── Provider & Wallet Setup ───────────────────────────────────────────────────
 const provider = new ethers.JsonRpcProvider(rpcUrl);
-const wallet   = new ethers.Wallet(privateKey, provider);
+const wallet = new ethers.Wallet(privateKey, provider);
 const contract = new ethers.Contract(contractAddress, abi, wallet);
 
 // ── Serial Transaction Queue (Anti Nonce Conflict) ────────────────────────────
@@ -87,7 +87,7 @@ function readBody(req) {
 const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
     const pathname = url.pathname;
-    const method   = req.method.toUpperCase();
+    const method = req.method.toUpperCase();
 
     // CORS preflight
     if (method === 'OPTIONS') {
@@ -105,11 +105,11 @@ const server = http.createServer(async (req, res) => {
         if (method === 'GET' && pathname === '/health') {
             const balance = await provider.getBalance(wallet.address);
             return sendJson(res, 200, {
-                ok:       true,
-                network:  'sepolia',
-                signer:   wallet.address,
+                ok: true,
+                network: 'sepolia',
+                signer: wallet.address,
                 contract: contractAddress,
-                balance:  ethers.formatEther(balance) + ' ETH',
+                balance: ethers.formatEther(balance) + ' ETH',
             });
         }
 
@@ -117,7 +117,7 @@ const server = http.createServer(async (req, res) => {
         const authHeader = req.headers['x-internal-token'];
         if (authHeader !== TOKEN) {
             return sendJson(res, 401, {
-                code:    'UNAUTHORIZED',
+                code: 'UNAUTHORIZED',
                 message: 'Invalid or missing X-Internal-Token header',
             });
         }
@@ -126,7 +126,7 @@ const server = http.createServer(async (req, res) => {
         const getReceiptMatch = pathname.match(/^\/receipts\/([^\/]+)$/);
         if (method === 'GET' && getReceiptMatch) {
             const orderId = decodeURIComponent(getReceiptMatch[1]);
-            const exists  = await contract.hasReceipt(orderId);
+            const exists = await contract.hasReceipt(orderId);
 
             if (!exists) {
                 return sendJson(res, 200, { exists: false });
@@ -146,7 +146,7 @@ const server = http.createServer(async (req, res) => {
             // Validasi parameter wajib
             if (!orderId || !receiptHash || !amount || !settlementTime || !gatewayRef) {
                 return sendJson(res, 422, {
-                    code:    'INVALID_INPUT',
+                    code: 'INVALID_INPUT',
                     message: 'Missing required fields: orderId, receiptHash, amount, settlementTime, gatewayRef',
                 });
             }
@@ -159,8 +159,8 @@ const server = http.createServer(async (req, res) => {
 
             if (expectedHash.toLowerCase() !== receiptHash.toLowerCase()) {
                 return sendJson(res, 422, {
-                    code:         'HASH_MISMATCH',
-                    message:      'Calculated hash does not match payload receiptHash',
+                    code: 'HASH_MISMATCH',
+                    message: 'Calculated hash does not match payload receiptHash',
                     expectedHash: expectedHash,
                     receivedHash: receiptHash,
                 });
@@ -170,7 +170,7 @@ const server = http.createServer(async (req, res) => {
             const alreadyExists = await contract.hasReceipt(orderId);
             if (alreadyExists) {
                 return sendJson(res, 409, {
-                    code:    'ALREADY_RECORDED',
+                    code: 'ALREADY_RECORDED',
                     message: `Order ID ${orderId} already recorded on-chain`,
                 });
             }
@@ -178,7 +178,7 @@ const server = http.createServer(async (req, res) => {
             // Eksekusi transaksi via Antrean Serial (Nonce safety)
             const result = await enqueueTransaction(async () => {
                 const hashBytes32 = receiptHash.startsWith('0x') ? receiptHash : '0x' + receiptHash;
-                const curr        = currency || 'IDR';
+                const curr = currency || 'IDR';
 
                 console.log(`[SERVICE] Mengirim recordReceipt() untuk: ${orderId}`);
                 const tx = await contract.recordReceipt(
@@ -195,9 +195,9 @@ const server = http.createServer(async (req, res) => {
                 console.log(`[SERVICE] TX Confirmed di Block #${receipt.blockNumber}`);
 
                 return {
-                    txHash:      tx.hash,
+                    txHash: tx.hash,
                     blockNumber: receipt.blockNumber,
-                    status:      'confirmed',
+                    status: 'confirmed',
                 };
             });
 
@@ -211,7 +211,7 @@ const server = http.createServer(async (req, res) => {
 
             if (!orderId || !amount || !settlementTime || !gatewayRef) {
                 return sendJson(res, 422, {
-                    code:    'INVALID_INPUT',
+                    code: 'INVALID_INPUT',
                     message: 'Missing required fields: orderId, amount, settlementTime, gatewayRef',
                 });
             }
@@ -229,7 +229,7 @@ const server = http.createServer(async (req, res) => {
             );
 
             return sendJson(res, 200, {
-                valid:      Boolean(valid),
+                valid: Boolean(valid),
                 storedHash: String(storedHash),
             });
         }
@@ -257,11 +257,11 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
     console.log(`================================================================`);
-    console.log(` 🚀 PaymentKuy Blockchain HTTP Service running!`);
-    console.log(` 🌐 URL     : http://${HOST}:${PORT}`);
-    console.log(` 🔗 Network : Sepolia Testnet`);
-    console.log(` 📝 Contract: ${contractAddress}`);
-    console.log(` 🔑 Signer  : ${wallet.address}`);
-    console.log(` 🔒 Token   : ${TOKEN}`);
+    console.log(`  PaymentKuy Blockchain HTTP Service running!`);
+    console.log(`  URL     : http://${HOST}:${PORT}`);
+    console.log(`  Network : Sepolia Testnet`);
+    console.log(`  Contract: ${contractAddress}`);
+    console.log(`  Signer  : ${wallet.address}`);
+    console.log(`  Token   : ${TOKEN}`);
     console.log(`================================================================`);
 });

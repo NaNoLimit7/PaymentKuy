@@ -1,4 +1,4 @@
-# ⛓️ PaymentKuy — Smart Contract
+# PaymentKuy — Smart Contract
 
 **PaymentReceiptRegistry** — Immutable on-chain audit trail for e-commerce payment receipts on Ethereum Sepolia Testnet.
 
@@ -6,7 +6,7 @@
 
 ---
 
-## 📁 Structure
+## Structure
 
 ```
 blockchain/
@@ -26,7 +26,7 @@ blockchain/
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### 1. Install dependencies
 ```bash
@@ -48,7 +48,7 @@ npm run compile
 
 ---
 
-## 🔐 Deploy to Sepolia Testnet
+## Deploy to Sepolia Testnet
 
 ### Prerequisites
 1. **MetaMask wallet** with Sepolia ETH
@@ -68,7 +68,7 @@ SEPOLIA_RPC_URL=https://eth-sepolia.g.alchemy.com/v2/YOUR_API_KEY
 ETHERSCAN_API_KEY=YOUR_ETHERSCAN_API_KEY
 ```
 
-> ⚠️ **NEVER commit `.env` to git!**
+> **IMPORTANT**: NEVER commit `.env` to git!
 
 ### Deploy
 ```bash
@@ -82,7 +82,7 @@ npx hardhat verify --network sepolia <CONTRACT_ADDRESS> <YOUR_WALLET_ADDRESS>
 
 ---
 
-## 📋 Contract API
+## Contract API
 
 ### `recordReceipt(orderId, receiptHash, amount, settlementTime, gatewayRef, currency)`
 Records a settled payment receipt on-chain. Only callable by the owner or authorized gateways.
@@ -96,35 +96,35 @@ Records a settled payment receipt on-chain. Only callable by the owner or author
 | `gatewayRef` | `string` | Gateway reference (Midtrans/Xendit transaction ID) |
 | `currency` | `string` | ISO 4217 code (e.g., `"IDR"`) |
 
-### `verifyReceipt(orderId, amount, settlementTime, gatewayRef) → (bool, bytes32)`
+### `verifyReceipt(orderId, amount, settlementTime, gatewayRef) -> (bool, bytes32)`
 Public function — anyone can verify a receipt without authorization.
 
-### `getReceipt(orderId) → Receipt`
+### `getReceipt(orderId) -> Receipt`
 Returns the full receipt struct.
 
-### `hasReceipt(orderId) → bool`
+### `hasReceipt(orderId) -> bool`
 Returns `true` if an order has a recorded receipt.
 
-### `computeReceiptHash(orderId, amount, settlementTime, gatewayRef) → bytes32`
+### `computeReceiptHash(orderId, amount, settlementTime, gatewayRef) -> bytes32`
 Pure helper — computes the hash the same way as the contract.
 
 ---
 
-## 🧪 Test Coverage (24 tests)
+## Test Coverage (24 tests)
 
 | Scenario | Tests |
 |----------|-------|
-| ✅ Deployment | 3 |
-| ✅ Scenario 1 — Successful Settlement | 5 |
-| ❌ Scenario 2 — Failed/Denied Payment | 5 |
-| ⏰ Scenario 3 — Expired Session | 2 |
-| 🔍 Public Audit — verifyReceipt | 2 |
-| 🔐 Access Control | 5 |
-| 🧪 Edge Cases | 2 |
+| Deployment | 3 |
+| Scenario 1 — Successful Settlement | 5 |
+| Scenario 2 — Failed/Denied Payment | 5 |
+| Scenario 3 — Expired Session | 2 |
+| Public Audit — verifyReceipt | 2 |
+| Access Control | 5 |
+| Edge Cases | 2 |
 
 ---
 
-## 🔗 How the Backend Integrates (Laravel)
+## How the Backend Integrates (Laravel)
 
 ```php
 // 1. When webhook settlement arrives, compute hash off-chain:
@@ -138,7 +138,7 @@ $hash = keccak256(abi.encodePacked($orderId, $amount, $settlementTime, $gatewayR
 
 ---
 
-## 📊 Events
+## Events
 
 | Event | When emitted |
 |-------|-------------|
