@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['uuid', 'merchant_id', 'customer_id', 'order_number', 'amount', 'currency'])]
+#[Fillable(['uuid', 'merchant_id', 'customer_id', 'order_number', 'amount', 'currency', 'notes', 'is_custom_invoice'])]
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
@@ -19,6 +19,7 @@ class Order extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'is_custom_invoice' => 'boolean',
         ];
     }
 
@@ -35,6 +36,11 @@ class Order extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function orderItems(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
     }
 
     public function transactions(): HasMany
