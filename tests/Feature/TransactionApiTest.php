@@ -65,10 +65,10 @@ class TransactionApiTest extends TestCase
     }
 
     /**
-     * AC3: pay() transitions pending -> proceed, fills paid_at, creates history, audit log,
+     * AC3: settle() transitions pending -> settled, fills paid_at, creates history, audit log,
      * and pending blockchain receipt in one DB transaction.
      */
-    public function test_ac3_pay_transaction_transitions_to_proceed_and_creates_receipt(): void
+    public function test_ac3_pay_transaction_transitions_to_settled_and_creates_receipt(): void
     {
         $order = Order::factory()->create(['merchant_id' => $this->merchant->id, 'customer_id' => $this->customer->id]);
         $trx = Transaction::pending($order);
@@ -82,10 +82,10 @@ class TransactionApiTest extends TestCase
         ]);
 
         $res->assertStatus(200);
-        $res->assertJsonPath('status', 'proceed');
+        $res->assertJsonPath('status', 'settled');
 
         $trx->refresh();
-        $this->assertSame(TransactionStatus::Proceed, $trx->status);
+        $this->assertSame(TransactionStatus::Settled, $trx->status);
         $this->assertNotNull($trx->paid_at);
         $this->assertSame('MOCKGW-1234567890abcdef', $trx->gateway_ref);
 
@@ -96,14 +96,14 @@ class TransactionApiTest extends TestCase
     }
 
     /**
-     * AC7: Paying a transaction that already proceeded (new key) -> 409 conflict,
+     * AC7: Paying a transaction that already settled (new key) -> 409 conflict,
      * does not modify data.
      */
-    public function test_ac7_pay_already_proceeded_transaction_returns_409(): void
+    public function test_ac7_pay_already_settled_transaction_returns_409(): void
     {
         $order = Order::factory()->create(['merchant_id' => $this->merchant->id, 'customer_id' => $this->customer->id]);
         $trx = Transaction::pending($order);
-        $trx->proceed($this->token);
+        $trx->settle($this->token);
 
         $res = $this->withHeaders([
             'X-Api-Key' => $this->apiKey,
@@ -113,7 +113,7 @@ class TransactionApiTest extends TestCase
         ]);
 
         $res->assertStatus(409);
-        $res->assertJson(['message' => 'Transaction has already proceeded']);
+        $res->assertJson(['message' => 'Transaction has already been settled']);
     }
 
     /**
@@ -153,8 +153,8 @@ class TransactionApiTest extends TestCase
 
         $this->assertNotSame($trx1->reference, $trx2->reference);
 
-        $trx1->proceed($this->token);
-        $trx2->proceed($this->token);
+        $trx1->settle($this->token);
+        $trx2->settle($this->token);
 
         $this->assertSame(2, $order->transactions()->count());
         $this->assertNotNull($trx1->blockchainReceipt);

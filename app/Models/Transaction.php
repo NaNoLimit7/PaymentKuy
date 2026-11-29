@@ -25,6 +25,8 @@ use Illuminate\Support\Str;
     'payment_token_id',
     'amount',
     'currency',
+    'payment_method',
+    'payment_channel',
     'status',
     'gateway_ref',
     'expires_at',
@@ -93,9 +95,13 @@ class Transaction extends Model
         });
     }
 
-    public function proceed(PaymentToken $token, ?string $gatewayRef = null): self
-    {
-        $transaction = DB::transaction(function () use ($token, $gatewayRef) {
+    public function settle(
+        PaymentToken $token,
+        ?string $gatewayRef = null,
+        ?string $paymentMethod = null,
+        ?string $paymentChannel = null,
+    ): self {
+        $transaction = DB::transaction(function () use ($token, $gatewayRef, $paymentMethod, $paymentChannel) {
             $transaction = self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
 
             if ($transaction->status !== TransactionStatus::Pending) {
@@ -108,11 +114,21 @@ class Transaction extends Model
                 return $transaction;
             }
 
+            $resolvedMethod = $paymentMethod ?? match ($token->token_type) {
+                'qris' => 'qris',
+                'bank_account' => 'va',
+                'ewallet' => 'ewallet',
+                default => 'card',
+            };
+            $resolvedChannel = $paymentChannel ?? $token->brand ?? strtoupper($resolvedMethod);
+
             $transaction->forceFill([
                 'payment_token_id' => $token->getKey(),
+                'payment_method' => $resolvedMethod,
+                'payment_channel' => $resolvedChannel,
                 'gateway_ref' => $gatewayRef ?: 'MOCKGW-'.bin2hex(random_bytes(8)),
                 'paid_at' => now(),
-                'status' => TransactionStatus::Proceed,
+                'status' => TransactionStatus::Settled,
                 'expired_at' => null,
             ])->save();
 
@@ -120,7 +136,7 @@ class Transaction extends Model
 
             $transaction->stateHistories()->create([
                 'from_status' => TransactionStatus::Pending,
-                'to_status' => TransactionStatus::Proceed,
+                'to_status' => TransactionStatus::Settled,
                 'reason' => 'payment received',
                 'created_at' => $transaction->paid_at,
             ]);
@@ -132,18 +148,22 @@ class Transaction extends Model
                 $transaction->gateway_ref,
             );
 
-            $auditLog = app(AuditLogService::class)->record('transaction.proceed', $transaction, [
+            $auditLog = app(AuditLogService::class)->record('transaction.settled', $transaction, [
                 'transaction_id' => $transaction->id,
                 'reference' => $transaction->reference,
                 'order_id' => $transaction->order_id,
-                'status' => TransactionStatus::Proceed->value,
+                'status' => TransactionStatus::Settled->value,
                 'amount' => (string) $transaction->amount,
                 'currency' => $transaction->currency,
+                'payment_method' => $resolvedMethod,
+                'payment_channel' => $resolvedChannel,
+                'payment_token' => $token->token,
                 'gateway_ref' => $transaction->gateway_ref,
                 'receipt_hash' => $receiptHash,
+                'privacy_standard' => 'UU_PDP_27_2022_ANONYMIZED',
             ]);
 
-            app(BlockchainReceiptService::class)->createForProceed($transaction, $auditLog);
+            app(BlockchainReceiptService::class)->createForSettle($transaction, $auditLog);
 
             return $transaction;
         });
@@ -153,6 +173,14 @@ class Transaction extends Model
         }
 
         return $transaction;
+    }
+
+    /**
+     * Backward-compatible alias for settle().
+     */
+    public function proceed(PaymentToken $token, ?string $gatewayRef = null): self
+    {
+        return $this->settle($token, $gatewayRef);
     }
 
     public function expire(): self

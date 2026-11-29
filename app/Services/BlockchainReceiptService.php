@@ -16,10 +16,10 @@ class BlockchainReceiptService
 {
     public function __construct(private readonly ReceiptHasher $hasher) {}
 
-    public function createForProceed(Transaction $transaction, AuditLog $auditLog): BlockchainReceipt
+    public function createForSettle(Transaction $transaction, AuditLog $auditLog): BlockchainReceipt
     {
-        if ($transaction->status !== TransactionStatus::Proceed) {
-            throw new RuntimeException('Only proceeding transactions can be recorded on-chain.');
+        if ($transaction->status !== TransactionStatus::Settled) {
+            throw new RuntimeException('Only settled transactions can be recorded on-chain.');
         }
 
         if ($transaction->paid_at === null || $transaction->gateway_ref === null || $transaction->amount_minor === null) {
@@ -97,6 +97,8 @@ class BlockchainReceiptService
             $receipt->update([
                 'tx_hash' => $result->txHash,
                 'block_number' => $result->blockNumber,
+                'gas_used' => $result->gasUsed,
+                'gas_fee' => $result->gasFee,
                 'status' => ReceiptStatus::Confirmed,
                 'submitted_at' => $receipt->submitted_at ?? now(),
                 'confirmed_at' => now(),

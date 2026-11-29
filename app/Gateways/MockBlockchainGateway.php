@@ -51,7 +51,9 @@ class MockBlockchainGateway implements BlockchainGateway
         return new ReceiptResult(
             txHash: $txHash,
             blockNumber: $blockNumber,
-            status: 'confirmed'
+            status: 'confirmed',
+            gasUsed: 48210,
+            gasFee: '0.00115',
         );
     }
 

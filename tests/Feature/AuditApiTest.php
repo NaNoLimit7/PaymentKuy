@@ -62,7 +62,7 @@ class AuditApiTest extends TestCase
         ]);
 
         $transaction = Transaction::pending($order);
-        $transaction->proceed($this->token);
+        $transaction->settle($this->token);
 
         $response = $this->withHeader('X-Api-Key', $this->apiKey)
             ->getJson('/api/v1/audit/verify');
@@ -83,7 +83,7 @@ class AuditApiTest extends TestCase
         ]);
 
         $transaction = Transaction::pending($order);
-        $transaction->proceed($this->token);
+        $transaction->settle($this->token);
 
         // Tamper with payload in the latest audit log
         $lastLog = AuditLog::latest('id')->firstOrFail();
@@ -112,14 +112,14 @@ class AuditApiTest extends TestCase
         ]);
 
         $transaction = Transaction::pending($order);
-        $transaction->proceed($this->token);
+        $transaction->settle($this->token);
 
         $response = $this->withHeader('X-Api-Key', $this->apiKey)
             ->getJson("/api/v1/audit/transactions/{$transaction->uuid}");
 
         $response->assertStatus(200);
         $response->assertJsonPath('transaction_uuid', $transaction->uuid);
-        $response->assertJsonPath('status', 'proceed');
+        $response->assertJsonPath('status', 'settled');
         $this->assertIsArray($response->json('audit_logs'));
         $this->assertNotEmpty($response->json('audit_logs'));
     }

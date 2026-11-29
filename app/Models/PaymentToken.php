@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'token_type',
     'brand',
     'last4',
+    'account_ref',
     'fingerprint',
     'encrypted_payload',
     'expires_at',

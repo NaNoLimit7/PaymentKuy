@@ -92,14 +92,14 @@ class TransactionController extends Controller
                     ->where('uuid', $uuid)
                     ->firstOrFail();
 
-                // PRD 4.1: proceed on proceed -> 409 Conflict
-                if ($transaction->status === TransactionStatus::Proceed) {
+                // Transaction already settled -> 409 Conflict
+                if ($transaction->status === TransactionStatus::Settled) {
                     return response()->json([
-                        'message' => 'Transaction has already proceeded',
+                        'message' => 'Transaction has already been settled',
                     ], 409);
                 }
 
-                // PRD 4.1: proceed on expired -> 422
+                // Payment on expired transaction -> 422
                 if ($transaction->status === TransactionStatus::Expired) {
                     return response()->json([
                         'message' => 'transaction_expired',
@@ -111,7 +111,7 @@ class TransactionController extends Controller
                     ->firstOrFail();
 
                 try {
-                    $transaction->proceed($token, $validated['gateway_ref'] ?? null);
+                    $transaction->settle($token, $validated['gateway_ref'] ?? null);
                 } catch (TransactionExpiredException $e) {
                     return response()->json(['message' => 'transaction_expired'], 422);
                 }

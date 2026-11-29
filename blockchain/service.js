@@ -28,13 +28,26 @@ const artifactPath = path.join(__dirname, 'artifacts/contracts/PaymentReceiptReg
 
 let contractAddress, abi;
 try {
-    const deployments = JSON.parse(fs.readFileSync(deploymentsPath, 'utf8'));
-    contractAddress = process.env.CONTRACT_ADDRESS || deployments.contractAddress;
+    let deployedAddress = null;
+    if (fs.existsSync(deploymentsPath)) {
+        const deployments = JSON.parse(fs.readFileSync(deploymentsPath, 'utf8'));
+        deployedAddress = deployments.contractAddress || null;
+    }
+
+    contractAddress = process.env.CONTRACT_ADDRESS || deployedAddress;
+
+    if (!contractAddress) {
+        throw new Error('CONTRACT_ADDRESS belum diset di blockchain/.env dan deployments/sepolia.json tidak ditemukan.');
+    }
+
+    if (!fs.existsSync(artifactPath)) {
+        throw new Error('Artifact kontrak belum dikompilasi. Jalankan "npm run compile" di folder blockchain/.');
+    }
 
     const artifact = JSON.parse(fs.readFileSync(artifactPath, 'utf8'));
     abi = artifact.abi;
 } catch (e) {
-    console.error(' [ERROR] Gagal memuat artifact kontrak:', e.message);
+    console.error(' [ERROR] Gagal memuat konfigurasi/artifact kontrak:', e.message);
     process.exit(1);
 }
 
@@ -192,11 +205,17 @@ const server = http.createServer(async (req, res) => {
 
                 console.log(`[SERVICE] TX Broadcasted: ${tx.hash}. Menunggu 1 konfirmasi...`);
                 const receipt = await tx.wait(1);
+                const gasUsed = receipt.gasUsed ?? 0n;
+                const effectiveGasPrice = receipt.gasPrice ?? tx.gasPrice ?? 0n;
+                const gasFeeWei = receipt.fee ?? (gasUsed * effectiveGasPrice);
+                const gasFeeEth = ethers.formatEther(gasFeeWei);
                 console.log(`[SERVICE] TX Confirmed di Block #${receipt.blockNumber}`);
 
                 return {
                     txHash: tx.hash,
                     blockNumber: receipt.blockNumber,
+                    gasUsed: gasUsed.toString(),
+                    gasFee: gasFeeEth,
                     status: 'confirmed',
                 };
             });

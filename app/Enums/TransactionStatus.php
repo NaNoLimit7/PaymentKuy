@@ -5,7 +5,7 @@ namespace App\Enums;
 enum TransactionStatus: string
 {
     case Pending = 'pending';
-    case Proceed = 'proceed';
+    case Settled = 'settled';
     case Expired = 'expired';
 
     public function isFinal(): bool

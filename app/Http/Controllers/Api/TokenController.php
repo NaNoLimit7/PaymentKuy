@@ -21,10 +21,10 @@ class TokenController extends Controller
         $validated = $request->validate([
             'customer_uuid' => ['required_without:customer_id', 'string', 'uuid'],
             'customer_id' => ['required_without:customer_uuid', 'integer'],
-            'token_type' => ['required', 'string', 'in:card,bank_account,ewallet'],
-            'number' => ['required', 'string', 'min:4'],
+            'token_type' => ['required', 'string', 'in:card,bank_account,ewallet,qris'],
+            'number' => ['nullable', 'required_if:token_type,card,ewallet', 'string', 'min:4'],
             'brand' => ['nullable', 'string', 'max:50'],
-            'expires_at' => ['nullable', 'date'],
+            'expires_at' => ['nullable', 'string', 'max:30'],
         ]);
 
         $customer = isset($validated['customer_uuid'])

@@ -84,7 +84,9 @@ class HttpBlockchainGateway implements BlockchainGateway
                 return new ReceiptResult(
                     txHash: $data['txHash'],
                     blockNumber: (int) $data['blockNumber'],
-                    status: $data['status'] ?? 'confirmed'
+                    status: $data['status'] ?? 'confirmed',
+                    gasUsed: isset($data['gasUsed']) ? (int) $data['gasUsed'] : null,
+                    gasFee: isset($data['gasFee']) ? (string) $data['gasFee'] : null,
                 );
             }
 

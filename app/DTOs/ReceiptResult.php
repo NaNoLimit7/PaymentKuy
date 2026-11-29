@@ -8,5 +8,7 @@ readonly class ReceiptResult
         public string $txHash,
         public int $blockNumber,
         public string $status = 'confirmed',
+        public ?int $gasUsed = null,
+        public ?string $gasFee = null,
     ) {}
 }

@@ -54,6 +54,8 @@ class HttpBlockchainGatewayTest extends TestCase
             'http://127.0.0.1:3001/receipts' => Http::response([
                 'txHash' => '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890',
                 'blockNumber' => 12095000,
+                'gasUsed' => '48210',
+                'gasFee' => '0.00115',
                 'status' => 'confirmed',
             ], 200),
         ]);
@@ -64,6 +66,8 @@ class HttpBlockchainGatewayTest extends TestCase
         $this->assertSame('0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890', $result->txHash);
         $this->assertSame(12095000, $result->blockNumber);
         $this->assertSame('confirmed', $result->status);
+        $this->assertSame(48210, $result->gasUsed);
+        $this->assertSame('0.00115', $result->gasFee);
     }
 
     public function test_record_receipt_throws_already_recorded_exception_on_409(): void

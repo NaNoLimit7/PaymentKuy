@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'contract_address',
     'tx_hash',
     'block_number',
+    'gas_used',
+    'gas_fee',
     'status',
     'attempts',
     'last_error',
