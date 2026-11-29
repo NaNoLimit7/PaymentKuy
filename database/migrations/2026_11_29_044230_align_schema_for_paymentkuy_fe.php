@@ -14,7 +14,7 @@ return new class extends Migration
         if (! $isSqlite) {
             DB::unprepared('DROP TRIGGER IF EXISTS trg_trx_final_state');
             DB::unprepared('DROP TRIGGER IF EXISTS trg_audit_no_update');
-            DB::statement('ALTER TABLE `transactions` DROP CHECK `chk_trx_state`');
+            DB::statement('ALTER TABLE `transactions` DROP CONSTRAINT `chk_trx_state`');
         }
 
         Schema::table('merchants', function (Blueprint $table) {
@@ -172,7 +172,7 @@ return new class extends Migration
         if (! $isSqlite) {
             DB::unprepared('DROP TRIGGER IF EXISTS trg_trx_final_state');
             DB::unprepared('DROP TRIGGER IF EXISTS trg_audit_no_update');
-            DB::statement('ALTER TABLE `transactions` DROP CHECK `chk_trx_state`');
+            DB::statement('ALTER TABLE `transactions` DROP CONSTRAINT `chk_trx_state`');
         }
 
         Schema::table('audit_logs', function (Blueprint $table) {
