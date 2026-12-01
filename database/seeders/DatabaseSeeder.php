@@ -11,8 +11,13 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->environment('testing')) {
+            $this->call([
+                PaymentFacilitatorSeeder::class,
+            ]);
+        }
+
         $this->call([
-            PaymentFacilitatorSeeder::class,
             PortalDemoSeeder::class,
         ]);
     }
