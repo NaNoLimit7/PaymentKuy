@@ -833,3 +833,47 @@ body { font-family: 'Inter', 'Segoe UI', Arial, ui-sans-serif, sans-serif; }
 @keyframes paymentkuy-spin {
   to { transform: rotate(360deg); }
 }
+
+/* Net Settlement & Admin Profit Ledger */
+.fee-subtext {
+  display: block;
+  margin-top: 3px;
+  color: #596774;
+  font-size: 11px;
+  font-weight: 500;
+}
+.settlement-fee-summary {
+  margin-bottom: 18px;
+}
+.customer-invoice-form .merchant-form-hint {
+  margin-top: 4px;
+}
+.admin-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 1050px) {
+  .admin-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .admin-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+.profit-highlight {
+  color: #087354 !important;
+}
+.admin-gas-note {
+  border-color: #b7c8d5;
+  background: #f4f8fb;
+  color: #163f56;
+  margin-bottom: 20px;
+}
+.admin-gas-note span {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.admin-section-gap {
+  margin-bottom: 22px;
+}

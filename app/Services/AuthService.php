@@ -107,6 +107,26 @@ class AuthService
                 return $user->fresh(['merchant']);
             }
 
+            if ($role === UserRole::Admin) {
+                $user = User::where('email', 'admin@paymentkuy.test')->first();
+
+                if (! $user) {
+                    $user = new User([
+                        'name' => 'PaymentKuy Admin',
+                        'email' => 'admin@paymentkuy.test',
+                        'password' => Hash::make('sandbox-mock-only'),
+                    ]);
+                    $user->role = UserRole::Admin;
+                    $user->email_verified_at = now();
+                    $user->save();
+                } elseif ($user->role !== UserRole::Admin) {
+                    $user->role = UserRole::Admin;
+                    $user->save();
+                }
+
+                return $user;
+            }
+
             $user = User::where('email', 'customer@paymentkuy.test')->first();
 
             if (! $user) {
@@ -230,6 +250,12 @@ class AuthService
                 'bank_name' => $merchant->bank_name,
                 'bank_account_number' => $merchant->bank_account_number,
                 'bank_account_holder' => $merchant->bank_account_holder,
+            ];
+        } elseif ($user->isAdmin()) {
+            $profile = [
+                'type' => 'admin',
+                'name' => $user->name,
+                'email' => $user->email,
             ];
         }
 

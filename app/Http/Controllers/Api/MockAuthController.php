@@ -122,6 +122,31 @@ class MockAuthController extends Controller
     }
 
     /**
+     * POST /api/v1/mock-auth/admin/login
+     * Mock login for hidden /admin portal — grants Admin perspective for platform profit analytics.
+     */
+    public function adminLogin(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['nullable', 'email', 'max:190'],
+            'password' => ['nullable', 'string'],
+        ]);
+
+        $user = $this->authService->resolveMockUser(UserRole::Admin);
+        $bearerToken = $user->createToken('mock-admin-login')->plainTextToken;
+
+        return response()->json(array_merge(
+            [
+                'token' => $bearerToken,
+                'token_type' => 'Bearer',
+                'is_mock' => true,
+                'login_email_input' => $validated['email'] ?? $user->email,
+            ],
+            $this->authService->formatUserProfile($user),
+        ));
+    }
+
+    /**
      * POST /api/v1/mock-auth/logout
      * Clear the current mock role token.
      */

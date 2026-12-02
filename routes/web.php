@@ -23,3 +23,6 @@ Route::view('/merchant-portal/{page}', 'welcome')
 Route::view('/customer/{page}', 'welcome')
     ->whereIn('page', ['login', 'register', 'dashboard']);
 Route::view('/customer/audit/{reference}', 'welcome');
+
+Route::view('/admin', 'welcome');
+Route::view('/admin/dashboard', 'welcome');

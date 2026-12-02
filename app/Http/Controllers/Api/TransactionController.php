@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\PaymentToken;
 use App\Models\Transaction;
+use App\Services\FeeCalculatorService;
 use App\Services\IdempotencyChecker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 class TransactionController extends Controller
 {
-    public function __construct(private readonly IdempotencyChecker $idempotency) {}
+    public function __construct(
+        private readonly IdempotencyChecker $idempotency,
+        private readonly FeeCalculatorService $feeCalculator,
+    ) {}
 
     /**
      * POST /api/v1/transactions
@@ -116,12 +120,17 @@ class TransactionController extends Controller
                     return response()->json(['message' => 'transaction_expired'], 422);
                 }
 
-                $transaction->refresh();
+                $transaction->refresh()->load('feeBreakdown');
+                $fee = $transaction->feeBreakdown;
 
                 return response()->json([
                     'uuid' => $transaction->uuid,
                     'reference' => $transaction->reference,
                     'amount' => (string) $transaction->amount,
+                    'gross_amount' => (string) $transaction->amount,
+                    'total_fee' => $fee ? (string) $fee->total_fee_amount : '0.00',
+                    'net_merchant_amount' => $fee ? (string) $fee->net_merchant_amount : (string) $transaction->amount,
+                    'fee_breakdown' => $fee ? $this->feeCalculator->formatBreakdown($fee) : null,
                     'currency' => $transaction->currency,
                     'status' => $transaction->status->value,
                     'gateway_ref' => $transaction->gateway_ref,

@@ -52,4 +52,9 @@ class User extends Authenticatable
     {
         return $this->role === UserRole::Merchant;
     }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === UserRole::Admin;
+    }
 }

@@ -191,14 +191,17 @@ function brand() {
 
 function publicHeader(active = '') {
     const isMerchant = state.role === 'merchant' && Boolean(state.token);
-    const links = [
-        ['/', 'Solusi UMKM'],
-        ['/sandbox-demo', 'Simulasi Checkout'],
-        ['/verify', 'Verifikasi Audit'],
-    ];
-    if (isMerchant) {
-        links.push(['/merchant/dashboard', 'Portal Merchant']);
-    }
+    const links = isMerchant
+        ? [
+            ['/', 'Solusi UMKM'],
+            ['/verify', 'Verifikasi Audit'],
+            ['/merchant/dashboard', 'Portal Merchant'],
+        ]
+        : [
+            ['/', 'Solusi UMKM'],
+            ['/sandbox-demo', 'Simulasi Checkout'],
+            ['/verify', 'Verifikasi Audit'],
+        ];
 
     return `
         <header class="landing-header">
@@ -305,10 +308,9 @@ function landingPage(overview = null) {
                         <h1>Terima Pembayaran Digital untuk Semua Jenis UMKM dengan Bukti Anti-Manipulasi</h1>
                         <p>Satu integrasi API untuk QRIS, Virtual Account, dan Kartu. Dilengkapi tokenisasi privasi UU PDP dan pencatatan bukti otomatis ke Ethereum Sepolia.</p>
                         <div class="landing-hero-actions">
-                            <a class="button landing-merchant" href="/sandbox-demo" data-route="/sandbox-demo">${icon('arrow', 16)} Coba Simulasi Checkout</a>
                             ${(state.role === 'merchant' && Boolean(state.token))
-        ? `<a class="button landing-customer" href="/merchant/dashboard" data-route="/merchant/dashboard">${icon('store', 16)} Buka Dashboard Merchant</a>`
-        : `<a class="button landing-customer" href="/merchant/login" data-route="/merchant/login">${icon('store', 16)} Masuk / Daftar Merchant</a>`}
+        ? `<a class="button landing-merchant" href="/merchant/dashboard" data-route="/merchant/dashboard">${icon('store', 16)} Buka Dashboard Merchant</a><a class="button landing-customer" href="/verify" data-route="/verify">${icon('shield', 16)} Verifikasi Audit Publik</a>`
+        : `<a class="button landing-merchant" href="/sandbox-demo" data-route="/sandbox-demo">${icon('arrow', 16)} Coba Simulasi Checkout</a><a class="button landing-customer" href="/merchant/login" data-route="/merchant/login">${icon('store', 16)} Masuk / Daftar Merchant</a>`}
                         </div>
                     </div>
                     <article class="proof-flow">
@@ -431,7 +433,6 @@ function dashboardShell(active, title, subtitle, body, merchantName) {
                     ${nav.map(([url, label]) => `<a class="${active === url ? 'active' : ''}" href="${url}" data-route="${url}">${label}</a>`).join('')}
                 </nav>
                 <div class="merchant-header-actions">
-                    <a class="button button-outline button-small" href="/sandbox-demo" data-route="/sandbox-demo">Simulasi</a>
                     <span class="merchant-account-chip" title="${esc(merchantName || 'Merchant')}">${icon('store', 15)} <span>${esc(merchantName || 'Merchant')}</span></span>
                     <button type="button" class="merchant-logout" data-action="logout">${icon('user', 15)} Mode Customer</button>
                 </div>
@@ -475,7 +476,10 @@ async function merchantDashboard() {
             <td class="mono-text">${esc(row.reference || '—')}</td>
             <td>${esc(row.buyer_name || 'Guest Customer')} • ${esc(row.item_summary || 'Pesanan PaymentKuy')}</td>
             <td>${esc(row.payment_method_label || '—')}</td>
-            <td><b>${money(row.amount_idr || row.amount)}</b></td>
+            <td>
+                <b>${money(row.net_merchant_amount_idr ?? row.amount_idr ?? row.amount)}</b>
+                <small class="fee-subtext">${Number(row.fee_amount_idr || 0) > 0 ? `Bruto ${money(row.amount_idr)} • Fee −${money(row.fee_amount_idr)}` : 'Transaksi legacy (tanpa potongan)'}</small>
+            </td>
             <td>${statusBadge(row.status)}</td>
             <td><a class="merchant-audit-button" href="/merchant/audit?ref=${encodeURIComponent(row.reference || '')}" data-route="/merchant/audit?ref=${encodeURIComponent(row.reference || '')}">${icon('shield', 14)} Verifikasi Audit</a></td>
         </tr>
@@ -485,12 +489,12 @@ async function merchantDashboard() {
         <div class="merchant-dashboard-heading">
             <div>
                 <h1>PaymentKuy Merchant Portal — ${esc(merchantName)}</h1>
-                <p>Kelola kunci integrasi API, pantau settlement transaksi UMKM, dan verifikasi bukti on-chain.</p>
+                <p>Kelola kunci integrasi API, pantau net settlement transaksi UMKM, dan verifikasi bukti on-chain.</p>
             </div>
             <span class="merchant-sandbox-badge">${icon('flask', 15)} Mode Sandbox Aktif</span>
         </div>
         <section class="merchant-metrics">
-            <article><div>Volume Transaksi ${icon('wallet', 20)}</div><strong>${money(stats.gross_volume_idr)}</strong><small>Akumulasi saldo gross (Sandbox)</small></article>
+            <article><div>Pendapatan Bersih (Net) ${icon('wallet', 20)}</div><strong>${money(stats.net_volume_idr ?? stats.gross_volume_idr)}</strong><small>Bruto ${money(stats.gross_volume_idr)} • Potongan ${money(stats.total_fees_idr || 0)}</small></article>
             <article><div>Transaksi Berhasil ${icon('check', 20)}</div><strong>${Number(stats.settled_count || 0)} Transaksi</strong><small>Tingkat keberhasilan settlement ${Number(stats.settlement_success_rate || 0).toLocaleString('id-ID')}%</small></article>
             <article><div>Bukti On-Chain ${icon('box', 20)}</div><strong>${Number(stats.receipts_confirmed || 0)} Bukti</strong><small>${Number(stats.on_chain_coverage_percent || 0)}% ter-anchor ke Ethereum Sepolia</small></article>
         </section>
@@ -515,7 +519,7 @@ async function merchantDashboard() {
             </div>
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>ID Transaksi</th><th>Pembeli &amp; Produk</th><th>Metode</th><th>Nominal</th><th>Status</th><th>Audit On-Chain</th></tr></thead>
+                    <thead><tr><th>ID Transaksi</th><th>Pembeli &amp; Produk</th><th>Metode</th><th>Net Merchant</th><th>Status</th><th>Audit On-Chain</th></tr></thead>
                     <tbody>${rows || '<tr><td colspan="6"><div class="merchant-empty">Belum ada transaksi tercatat. Transaksi terbaru akan muncul di sini.</div></td></tr>'}</tbody>
                 </table>
             </div>
@@ -526,7 +530,7 @@ async function merchantDashboard() {
 
 function transactionsTable(rows = [], withAction = true) {
     if (!rows.length) return emptyState('Belum ada transaksi', 'Transaksi terbaru akan muncul di sini setelah customer melakukan pembayaran.');
-    return `<div class="table-wrap"><table><thead><tr><th>TRANSAKSI</th><th>PEMBELI / PESANAN</th><th>METODE</th><th>NOMINAL</th><th>STATUS</th><th>TANGGAL</th>${withAction ? '<th></th>' : ''}</tr></thead><tbody>${rows.map((row) => `<tr><td><b class="mono-text">${esc(row.reference || row.order_number || '—')}</b><small>${esc(row.order_number || '')}</small></td><td><b>${esc(row.buyer_name || row.customer?.name || 'Guest Customer')}</b><small>${esc(row.item_summary || row.order?.notes || 'Pesanan PaymentKuy')}</small></td><td>${esc(row.payment_method_label || '—')}</td><td><b>${money(row.amount_idr || row.amount)}</b></td><td>${statusBadge(row.status)}</td><td>${date(row.paid_at || row.created_at)}</td>${withAction ? `<td><a class="table-action" href="/verify/${encodeURIComponent(row.verify_reference || row.reference || '')}" data-route="/verify/${encodeURIComponent(row.verify_reference || row.reference || '')}">Verifikasi</a></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+    return `<div class="table-wrap"><table><thead><tr><th>TRANSAKSI</th><th>PEMBELI / PESANAN</th><th>METODE</th><th>NET MERCHANT</th><th>STATUS</th><th>TANGGAL</th>${withAction ? '<th></th>' : ''}</tr></thead><tbody>${rows.map((row) => `<tr><td><b class="mono-text">${esc(row.reference || row.order_number || '—')}</b><small>${esc(row.order_number || '')}</small></td><td><b>${esc(row.buyer_name || row.customer?.name || 'Guest Customer')}</b><small>${esc(row.item_summary || row.order?.notes || 'Pesanan PaymentKuy')}</small></td><td>${esc(row.payment_method_label || '—')}</td><td><b>${money(row.net_merchant_amount_idr ?? row.amount_idr ?? row.amount)}</b><small>${Number(row.fee_amount_idr || 0) > 0 ? `Bruto ${money(row.amount_idr)} • Fee −${money(row.fee_amount_idr)}` : 'Legacy (Rp 0 fee)'}</small></td><td>${statusBadge(row.status)}</td><td>${date(row.paid_at || row.created_at)}</td>${withAction ? `<td><a class="table-action" href="/verify/${encodeURIComponent(row.verify_reference || row.reference || '')}" data-route="/verify/${encodeURIComponent(row.verify_reference || row.reference || '')}">Verifikasi</a></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 }
 
 async function merchantTransactions() {
@@ -580,14 +584,21 @@ async function merchantSettlement() {
         </tr>
     `).join('');
 
-    const webhookRows = webhookLogs.map((log) => `
-        <tr>
-            <td><code>${esc(log.event_type)}</code></td>
-            <td class="mono-text">${esc(log.endpoint_url)}</td>
-            <td><span class="badge badge-good"><i></i>HTTP ${esc(log.response_code)} · ${esc(log.status)}</span></td>
-            <td>${date(log.delivered_at)}</td>
-        </tr>
-    `).join('');
+    const webhookRows = webhookLogs.map((log) => {
+        const dataPayload = log.payload?.data || {};
+        const feeLine = dataPayload.net_merchant_amount !== undefined
+            ? `<small class="fee-subtext">Bruto ${money(dataPayload.gross_amount || dataPayload.amount)} • Potongan −${money(dataPayload.total_fee || 0)} → Net ${money(dataPayload.net_merchant_amount)}</small>`
+            : '';
+
+        return `
+            <tr>
+                <td><code>${esc(log.event_type)}</code>${feeLine}</td>
+                <td class="mono-text">${esc(log.endpoint_url)}</td>
+                <td><span class="badge badge-good"><i></i>HTTP ${esc(log.response_code)} · ${esc(log.status)}</span></td>
+                <td>${date(log.delivered_at)}</td>
+            </tr>
+        `;
+    }).join('');
 
     const body = `
         <div class="merchant-page-heading">
@@ -597,15 +608,21 @@ async function merchantSettlement() {
         <div class="settlement-design-grid">
             <section class="settlement-design-card">
                 <div class="settlement-design-card-heading">
-                    <h2>${icon('wallet', 21)} Saldo Siap Cair (Settlement)</h2>
+                    <h2>${icon('wallet', 21)} Saldo Siap Cair (Net Settlement)</h2>
                     <span class="merchant-status-pill">Terverifikasi</span>
                 </div>
                 <div class="settlement-balance-box">
                     <div>
-                        <span>Total Saldo Tersedia</span>
+                        <span>Total Saldo Bersih Tersedia</span>
                         <strong>${money(balance.available_balance_idr)}</strong>
                     </div>
                     <button type="button" class="button landing-merchant" data-action="disburse" ${Number(balance.available_balance_idr || 0) < 1000 ? 'disabled' : ''}>Cairkan Dana Sekarang</button>
+                </div>
+                <div class="merchant-bank-summary settlement-fee-summary">
+                    <div><span>Total Penjualan Bruto (Settled)</span><b>${money(balance.gross_volume_idr ?? balance.gross_volume)}</b></div>
+                    <div><span>Pass-Through MDR Kanal &amp; PPN 11%</span><b>− ${money(balance.mdr_and_ppn_idr || 0)}</b></div>
+                    <div><span>Biaya Layanan PaymentKuy &amp; PPN 11%</span><b>− ${money(balance.platform_fee_and_ppn_idr || 0)}</b></div>
+                    <div><span>Total Hak Bersih Merchant (Net)</span><b>${money(balance.net_volume_idr ?? balance.available_balance_idr)}</b></div>
                 </div>
                 <h3>Rekening Bank UMKM &amp; Jadwal Transfer</h3>
                 <div class="merchant-bank-summary">
@@ -801,7 +818,17 @@ function updateInvoiceSummary() {
     }
 }
 
+function requireCustomerRole() {
+    if (state.role === 'merchant' && Boolean(state.token)) {
+        notify('Simulasi Checkout hanya tersedia untuk role Customer. Klik "Mode Customer" terlebih dahulu.', 'error');
+        go('/merchant/dashboard');
+        return false;
+    }
+    return true;
+}
+
 async function catalogPage(category = 'kuliner') {
+    if (!requireCustomerRole()) return;
     const normalizedCategory = ['kuliner', 'fashion', 'jasa', 'invoice'].includes(category) ? category : 'kuliner';
     const categories = [
         ['kuliner', 'Kopi & Kuliner'],
@@ -827,6 +854,7 @@ async function catalogPage(category = 'kuliner') {
                         <form id="invoice-form" class="customer-invoice-form">
                             <label>Nominal Tagihan (Rupiah)
                                 <div class="invoice-amount-field"><span>Rp</span><input id="invoice-amount" name="amount" type="text" inputmode="numeric" required value="150.000"></div>
+                                <small class="merchant-form-hint">Minimum tagihan Rp 10.000 agar mendukung semua metode bayar (termasuk VA &amp; Kartu).</small>
                             </label>
                             <div class="invoice-presets">Nominal Cepat: ${[50000, 100000, 150000, 500000].map((amount) => `<button type="button" class="${amount === 150000 ? 'active' : ''}" data-action="invoice-preset" data-amount="${amount}">${money(amount)}</button>`).join('')}</div>
                             <label>Catatan Pembayaran<input id="invoice-notes" name="notes" value="Pembayaran Pesanan Kustom — Kopi &amp; Kriya Nusantara"></label>
@@ -935,6 +963,7 @@ async function catalogPage(category = 'kuliner') {
 }
 
 async function customerDashboard() {
+    if (!requireCustomerRole()) return;
     const refs = state.customerTransactions.slice(-8).reverse();
     const transactions = (await Promise.all(refs.map(async (reference) => {
         try { return await api(`/sandbox/transactions/${encodeURIComponent(reference)}`); } catch { return null; }
@@ -1362,6 +1391,153 @@ async function verifyPage(query = '') {
     app.innerHTML = shell(body, '/verify');
 }
 
+function adminAuthPage() {
+    return `
+        <main class="merchant-auth-screen">
+            <header class="merchant-auth-header">
+                <a class="landing-brand" href="/" data-route="/"><span class="landing-brand-mark">${icon('shield', 20)}</span><b>PaymentKuy Admin</b></a>
+                <a href="/" data-route="/">← Kembali ke Beranda</a>
+            </header>
+            <section class="merchant-auth-card">
+                <span class="privacy-pill">Akses Internal Platform (Mockup)</span>
+                <h1>Masuk ke Admin Dashboard</h1>
+                <p class="merchant-auth-description">Pantau pendapatan margin transaksi, estimasi biaya gas blockchain, pass-through MDR, dan keuntungan bersih PaymentKuy dari seluruh merchant.</p>
+                <form id="admin-auth-form" class="merchant-auth-form">
+                    <label>Email Admin<input type="email" name="email" value="admin@paymentkuy.test" placeholder="admin@paymentkuy.test"></label>
+                    <label class="merchant-password-label"><span>Kata Sandi</span></label>
+                    <div class="merchant-password-field">
+                        <span>${icon('lock', 18)}</span>
+                        <input type="password" name="password" value="sandbox-admin" placeholder="Masukkan kata sandi">
+                        <button type="button" data-action="toggle-password" aria-label="Tampilkan kata sandi">${icon('eye', 18)}</button>
+                    </div>
+                    <button class="button landing-merchant full-width" type="submit">Masuk ke Admin Dashboard</button>
+                </form>
+            </section>
+            <footer class="merchant-auth-footer">PaymentKuy © ${new Date().getFullYear()} • Role Guarded Platform Profit Ledger</footer>
+            <div id="toast-host" aria-live="polite"></div>
+        </main>
+    `;
+}
+
+async function requireAdmin() {
+    if (!state.token || state.role !== 'admin') {
+        notify('Halaman Admin Dashboard hanya dapat diakses oleh role Admin.', 'error');
+        go('/admin');
+        return null;
+    }
+    try {
+        return await api('/admin/dashboard');
+    } catch (error) {
+        if (error.status === 401 || error.status === 403 || /unauthenticated|unauthorized|forbidden|role/i.test(error.message)) {
+            setSession('', 'customer', 'Guest Checkout');
+            notify('Silakan masuk sebagai Admin terlebih dahulu.', 'error');
+            go('/admin');
+            return null;
+        }
+        throw error;
+    }
+}
+
+async function adminDashboard() {
+    const data = await requireAdmin();
+    if (!data) return;
+    const admin = data.admin || {};
+    const totals = data.totals || {};
+    const merchants = data.merchants || [];
+    const recent = data.recent_transactions || [];
+
+    const merchantRows = merchants.map((m) => `
+        <tr>
+            <td><b>${esc(m.name)}</b><small>${esc(m.merchant_code || '')} • ${esc(m.business_category || '')}</small></td>
+            <td><b>${Number(m.settled_count || 0)} tx</b><small>${Number(m.fee_tx_count || 0)} ber-fee${Number(m.legacy_tx_count || 0) > 0 ? ` • ${m.legacy_tx_count} legacy` : ''}</small></td>
+            <td>${money(m.gross_volume_idr)}</td>
+            <td>${money(Number(m.mdr_pass_through_idr || 0) + Number(m.ppn_collected_idr || 0))}<small>MDR ${money(m.mdr_pass_through_idr)} + PPN ${money(m.ppn_collected_idr)}</small></td>
+            <td><b>${money(m.net_merchant_idr)}</b><small>Sudah cair ${money(m.disbursed_idr)}</small></td>
+            <td>${money(m.platform_gross_fee_idr)}</td>
+            <td>− ${money(m.estimated_gas_fee_idr)}</td>
+            <td><b class="profit-highlight">${money(m.platform_net_margin_idr)}</b></td>
+        </tr>
+    `).join('');
+
+    const trxRows = recent.map((row) => `
+        <tr>
+            <td><b class="mono-text">${esc(row.reference || '—')}</b><small>${esc(row.order_number || '')}</small></td>
+            <td>${esc(row.merchant_name || 'Merchant')}</td>
+            <td>${esc(String(row.payment_channel || row.payment_method || '—').toUpperCase())}</td>
+            <td>${money(row.gross_amount_idr)}</td>
+            <td>${money(Number(row.mdr_amount_idr || 0) + Number(row.mdr_ppn_amount_idr || 0))}</td>
+            <td>${money(Number(row.platform_gross_fee_idr || 0) + Number(row.platform_ppn_amount_idr || 0))}<small>Fee ${money(row.platform_gross_fee_idr)} + PPN ${money(row.platform_ppn_amount_idr)}</small></td>
+            <td><b>${money(row.net_merchant_amount_idr)}</b></td>
+            <td>− ${money(row.estimated_gas_fee_idr)}</td>
+            <td><b class="profit-highlight">${money(row.platform_net_margin_idr)}</b></td>
+        </tr>
+    `).join('');
+
+    const passThroughTotal = Number(totals.mdr_pass_through_idr || 0) + Number(totals.ppn_collected_idr || 0);
+
+    app.innerHTML = `
+        <div class="dashboard-layout">
+            <header class="merchant-dashboard-header">
+                <a class="landing-brand" href="/admin/dashboard" data-route="/admin/dashboard">
+                    <span class="landing-brand-mark">${icon('shield', 20)}</span>
+                    <b>PaymentKuy Admin</b>
+                </a>
+                <nav class="merchant-dashboard-nav">
+                    <a class="active" href="/admin/dashboard" data-route="/admin/dashboard">Profitabilitas Platform</a>
+                </nav>
+                <div class="merchant-header-actions">
+                    <span class="merchant-account-chip">${icon('lock', 15)} <span>${esc(admin.name || 'PaymentKuy Admin')}</span></span>
+                    <button type="button" class="merchant-logout" data-action="logout">${icon('user', 15)} Keluar Admin</button>
+                </div>
+            </header>
+            <main class="dashboard-content">
+                <div class="merchant-dashboard-heading">
+                    <div>
+                        <h1>Dashboard Keuntungan Platform — PaymentKuy</h1>
+                        <p>Rekap pendapatan margin transaksi (0,3% + admin Rp 500/Rp 1.000), pass-through MDR, PPN 11%, dan estimasi gas Rp ${esc(admin.gas_benchmark_per_tx_idr || 75)}/transaksi.</p>
+                    </div>
+                    <span class="merchant-sandbox-badge">${icon('box', 15)} Role: Admin Platform</span>
+                </div>
+                <div class="tamper-alert-box admin-gas-note">
+                    <b>Catatan Biaya Gas &amp; Transaksi Legacy:</b>
+                    <span>${esc(admin.blockchain_note || '')} ${Number(totals.legacy_transactions_count || 0) > 0 ? `(${totals.legacy_transactions_count} transaksi lama sebelum fitur fee dihitung 0 biaya / Opsi A.)` : ''}</span>
+                </div>
+                <section class="merchant-metrics admin-metrics">
+                    <article><div>Keuntungan Bersih Platform ${icon('wallet', 20)}</div><strong class="profit-highlight">${money(totals.platform_net_margin_idr)}</strong><small>Gross ${money(totals.platform_gross_fee_idr)} − Est. gas ${money(totals.estimated_gas_fee_idr)}</small></article>
+                    <article><div>Pendapatan Kotor Platform ${icon('grid', 20)}</div><strong>${money(totals.platform_gross_fee_idr)}</strong><small>Dari ${Number(totals.fee_transactions_count || 0)} transaksi ber-fee</small></article>
+                    <article><div>Est. Biaya Gas L2 ${icon('box', 20)}</div><strong>${money(totals.estimated_gas_fee_idr)}</strong><small>Rp ${esc(admin.gas_benchmark_per_tx_idr || 75)}/tx (Sepolia Testnet: Rp 0)</small></article>
+                    <article><div>Pass-Through MDR &amp; PPN 11% ${icon('receipt', 20)}</div><strong>${money(passThroughTotal)}</strong><small>MDR PJP ${money(totals.mdr_pass_through_idr)} + PPN ${money(totals.ppn_collected_idr)}</small></article>
+                </section>
+                <section class="merchant-transactions admin-section-gap">
+                    <div class="merchant-transactions-heading">
+                        <h2>Kontribusi Keuntungan per Merchant</h2>
+                        <span>Total Hak Bersih Merchant: <b>${money(totals.merchant_net_settlement_idr)}</b> dari Bruto ${money(totals.gross_volume_idr)}</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Merchant</th><th>Transaksi Settled</th><th>Omzet Bruto</th><th>MDR &amp; PPN</th><th>Hak Bersih Merchant</th><th>Pendapatan Kotor Platform</th><th>Est. Gas L2</th><th>Untung Bersih PaymentKuy</th></tr></thead>
+                            <tbody>${merchantRows || '<tr><td colspan="8"><div class="merchant-empty">Belum ada data merchant.</div></td></tr>'}</tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="merchant-transactions">
+                    <div class="merchant-transactions-heading">
+                        <h2>Rincian Fee &amp; Margin per Transaksi Terbaru</h2>
+                        <span>Transaksi baru setelah aktivasi Fee Engine</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Referensi &amp; Order</th><th>Merchant</th><th>Kanal</th><th>Bruto</th><th>MDR + PPN</th><th>Fee Platform + PPN</th><th>Hak Bersih Merchant</th><th>Est. Gas</th><th>Untung Bersih</th></tr></thead>
+                            <tbody>${trxRows || '<tr><td colspan="9"><div class="merchant-empty">Belum ada transaksi baru ber-fee. Lakukan simulasi checkout di Customer mode (min. Rp 10.000).</div></td></tr>'}</tbody>
+                        </table>
+                    </div>
+                </section>
+            </main>
+            <div id="toast-host" aria-live="polite"></div>
+        </div>
+    `;
+}
+
 async function syncInitialSession() {
     if (!state.token) {
         setSession('', 'customer', 'Guest Checkout');
@@ -1369,8 +1545,8 @@ async function syncInitialSession() {
     }
     try {
         const status = await api('/mock-auth/status');
-        if (status.authenticated && status.role === 'merchant') {
-            setSession(state.token, 'merchant', status.profile?.name || status.user?.display_name || 'Merchant');
+        if (status.authenticated && ['merchant', 'admin'].includes(status.role)) {
+            setSession(state.token, status.role, status.profile?.name || status.user?.display_name || status.role);
         } else {
             setSession('', 'customer', 'Guest Checkout');
         }
@@ -1384,7 +1560,7 @@ async function logoutToCustomer() {
     setSession('', 'customer', 'Guest Checkout');
     notify('Beralih ke perspektif Customer (Guest).');
 
-    if (location.pathname.startsWith('/merchant')) {
+    if (location.pathname.startsWith('/merchant') || location.pathname.startsWith('/admin')) {
         go('/');
     } else {
         render();
@@ -1401,6 +1577,14 @@ async function render() {
         if (path === '/' || path === '/home') {
             const overview = await api('/sandbox/overview').catch(() => null);
             app.innerHTML = landingPage(overview);
+        } else if (path === '/admin') {
+            if (state.token && state.role === 'admin') {
+                go('/admin/dashboard');
+            } else {
+                app.innerHTML = adminAuthPage();
+            }
+        } else if (path === '/admin/dashboard') {
+            await adminDashboard();
         } else if (path === '/merchant/login') {
             app.innerHTML = authPage('login');
         } else if (path === '/merchant/register') {
@@ -1593,6 +1777,12 @@ document.addEventListener('submit', async (event) => {
             setSession(result.token, 'merchant', result.profile?.name || 'Kopi & Kriya Nusantara');
             notify('Berhasil masuk sebagai role Merchant.');
             go('/merchant/dashboard');
+        } else if (form.id === 'admin-auth-form') {
+            const values = Object.fromEntries(new FormData(form).entries());
+            const result = await api('/mock-auth/admin/login', { method: 'POST', body: values });
+            setSession(result.token, 'admin', result.profile?.name || 'PaymentKuy Admin');
+            notify('Berhasil masuk ke Admin Dashboard.');
+            go('/admin/dashboard');
         } else if (form.id === 'merchant-audit-search') {
             const reference = new FormData(form).get('reference');
             go(`/merchant/audit?ref=${encodeURIComponent(reference)}`);
@@ -1665,9 +1855,14 @@ document.addEventListener('submit', async (event) => {
             if (errBox) errBox.textContent = '';
 
             const values = Object.fromEntries(new FormData(form).entries());
+            const numericAmount = Number(String(values.amount).replace(/\D/g, ''));
+            if (!numericAmount || numericAmount < 10000) {
+                notify('Minimum nominal tagihan adalah Rp 10.000.', 'error');
+                return;
+            }
             const payload = {
                 custom_invoice: {
-                    amount: Number(String(values.amount).replace(/\D/g, '')),
+                    amount: numericAmount,
                     notes: values.notes,
                     invoice_number: values.invoice_number,
                 },

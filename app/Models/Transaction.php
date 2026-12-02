@@ -6,6 +6,7 @@ use App\Enums\TransactionStatus;
 use App\Exceptions\TransactionExpiredException;
 use App\Services\AuditLogService;
 use App\Services\BlockchainReceiptService;
+use App\Services\FeeCalculatorService;
 use App\Services\ReceiptHasher;
 use Database\Factories\TransactionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -164,6 +165,7 @@ class Transaction extends Model
             ]);
 
             app(BlockchainReceiptService::class)->createForSettle($transaction, $auditLog);
+            app(FeeCalculatorService::class)->recordForTransaction($transaction);
 
             return $transaction;
         });
@@ -261,5 +263,10 @@ class Transaction extends Model
     public function blockchainReceipt(): HasOne
     {
         return $this->hasOne(BlockchainReceipt::class);
+    }
+
+    public function feeBreakdown(): HasOne
+    {
+        return $this->hasOne(TransactionFeeBreakdown::class);
     }
 }

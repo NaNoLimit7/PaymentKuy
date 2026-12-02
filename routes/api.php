@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Api\AuditController;
 use App\Http\Controllers\Api\Merchant\DashboardController as MerchantDashboardController;
 use App\Http\Controllers\Api\Merchant\ProductController as MerchantProductController;
@@ -32,6 +33,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/switch', [MockAuthController::class, 'switchRole']);
         Route::post('/merchant/login', [MockAuthController::class, 'merchantLogin']);
         Route::post('/merchant/register', [MockAuthController::class, 'merchantRegister']);
+        Route::post('/admin/login', [MockAuthController::class, 'adminLogin']);
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::post('/logout', [MockAuthController::class, 'logout']);
@@ -73,6 +75,13 @@ Route::prefix('v1')->group(function () {
             Route::get('/settlement', [MerchantDashboardController::class, 'settlementOverview']);
             Route::post('/settlement/disburse', [MerchantDashboardController::class, 'disburse']);
             Route::put('/webhook', [MerchantDashboardController::class, 'updateWebhook']);
+        });
+
+    // Platform Admin Profit & Ledger Routes (Strictly Role: Admin — /admin/dashboard)
+    Route::middleware(['auth:sanctum', 'role:admin'])
+        ->prefix('admin')
+        ->group(function () {
+            Route::get('/dashboard', [AdminDashboardController::class, 'index']);
         });
 
     // Merchant Gateway M2M API routes (authenticated via X-Api-Key)

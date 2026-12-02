@@ -13,6 +13,7 @@ use App\Models\Transaction;
 use App\Services\AuditLogService;
 use App\Services\AuthService;
 use App\Services\BlockchainReceiptService;
+use App\Services\FeeCalculatorService;
 use App\Services\WebhookSimulationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ class DashboardController extends Controller
         private readonly BlockchainGateway $blockchainGateway,
         private readonly AuditLogService $auditService,
         private readonly WebhookSimulationService $webhookService,
+        private readonly FeeCalculatorService $feeCalculator,
     ) {}
 
     /**
@@ -46,22 +48,7 @@ class DashboardController extends Controller
         $ordersCount = $merchant->orders()->count();
         $totalTransactionsCount = $merchant->transactions()->count();
         $settledCount = $merchant->transactions()->where('status', TransactionStatus::Settled)->count();
-        $grossVolume = number_format(
-            (float) $merchant->transactions()->where('status', TransactionStatus::Settled)->sum('amount'),
-            2,
-            '.',
-            ''
-        );
-        $disbursedVolume = number_format(
-            (float) $merchant->settlements()->sum('amount'),
-            2,
-            '.',
-            ''
-        );
-        $availableBalance = bcsub($grossVolume, $disbursedVolume, 2);
-        if (bccomp($availableBalance, '0.00', 2) < 0) {
-            $availableBalance = '0.00';
-        }
+        $ledger = $this->feeCalculator->summarizeMerchantLedger($merchant);
 
         $confirmedReceipts = (clone $receiptBase)->where('status', ReceiptStatus::Confirmed)->count();
         $pendingReceipts = (clone $receiptBase)
@@ -81,6 +68,7 @@ class DashboardController extends Controller
                 'order.orderItems',
                 'paymentToken:id,token,token_type,brand,last4',
                 'blockchainReceipt',
+                'feeBreakdown',
             ])
             ->latest('id')
             ->limit((int) $request->query('limit', 10))
@@ -108,11 +96,17 @@ class DashboardController extends Controller
                 'orders_count' => $ordersCount,
                 'transactions_count' => $totalTransactionsCount,
                 'settled_count' => $settledCount,
-                'gross_volume' => $grossVolume,
-                'gross_volume_idr' => (int) round((float) $grossVolume),
-                'disbursed_volume' => $disbursedVolume,
-                'available_balance' => $availableBalance,
-                'available_balance_idr' => (int) round((float) $availableBalance),
+                'gross_volume' => $ledger['gross_volume'],
+                'gross_volume_idr' => (int) round((float) $ledger['gross_volume']),
+                'total_fees' => $ledger['total_fees'],
+                'total_fees_idr' => (int) round((float) $ledger['total_fees']),
+                'mdr_and_ppn_idr' => (int) round((float) $ledger['mdr_and_ppn_total']),
+                'platform_fee_and_ppn_idr' => (int) round((float) $ledger['platform_fee_and_ppn_total']),
+                'net_volume' => $ledger['net_volume'],
+                'net_volume_idr' => (int) round((float) $ledger['net_volume']),
+                'disbursed_volume' => $ledger['disbursed_volume'],
+                'available_balance' => $ledger['available_balance'],
+                'available_balance_idr' => (int) round((float) $ledger['available_balance']),
                 'settlement_success_rate' => $settlementRate,
                 'receipts_pending' => $pendingReceipts,
                 'receipts_confirmed' => $confirmedReceipts,
@@ -181,6 +175,7 @@ class DashboardController extends Controller
                 'order.orderItems',
                 'paymentToken:id,token,token_type,brand,last4',
                 'blockchainReceipt',
+                'feeBreakdown',
             ])
             ->latest('id')
             ->paginate(15);
@@ -252,22 +247,7 @@ class DashboardController extends Controller
         /** @var Merchant $merchant */
         $merchant = $request->attributes->get('merchant');
 
-        $grossVolume = number_format(
-            (float) $merchant->transactions()->where('status', TransactionStatus::Settled)->sum('amount'),
-            2,
-            '.',
-            ''
-        );
-        $disbursedVolume = number_format(
-            (float) $merchant->settlements()->sum('amount'),
-            2,
-            '.',
-            ''
-        );
-        $availableBalance = bcsub($grossVolume, $disbursedVolume, 2);
-        if (bccomp($availableBalance, '0.00', 2) < 0) {
-            $availableBalance = '0.00';
-        }
+        $ledger = $this->feeCalculator->summarizeMerchantLedger($merchant);
 
         $settlements = $merchant->settlements()
             ->latest('id')
@@ -308,10 +288,17 @@ class DashboardController extends Controller
             ],
             'balance' => [
                 'verified' => true,
-                'gross_volume' => $grossVolume,
-                'disbursed_volume' => $disbursedVolume,
-                'available_balance' => $availableBalance,
-                'available_balance_idr' => (int) round((float) $availableBalance),
+                'gross_volume' => $ledger['gross_volume'],
+                'gross_volume_idr' => (int) round((float) $ledger['gross_volume']),
+                'total_fees' => $ledger['total_fees'],
+                'total_fees_idr' => (int) round((float) $ledger['total_fees']),
+                'mdr_and_ppn_idr' => (int) round((float) $ledger['mdr_and_ppn_total']),
+                'platform_fee_and_ppn_idr' => (int) round((float) $ledger['platform_fee_and_ppn_total']),
+                'net_volume' => $ledger['net_volume'],
+                'net_volume_idr' => (int) round((float) $ledger['net_volume']),
+                'disbursed_volume' => $ledger['disbursed_volume'],
+                'available_balance' => $ledger['available_balance'],
+                'available_balance_idr' => (int) round((float) $ledger['available_balance']),
             ],
             'bank' => [
                 'bank_name' => $merchant->bank_name,
@@ -354,19 +341,8 @@ class DashboardController extends Controller
         $outcome = DB::transaction(function () use ($merchant, $validated): array {
             $lockedMerchant = Merchant::whereKey($merchant->id)->lockForUpdate()->firstOrFail();
 
-            $grossVolume = number_format(
-                (float) $lockedMerchant->transactions()->where('status', TransactionStatus::Settled)->sum('amount'),
-                2,
-                '.',
-                ''
-            );
-            $disbursedVolume = number_format(
-                (float) $lockedMerchant->settlements()->sum('amount'),
-                2,
-                '.',
-                ''
-            );
-            $availableBalance = bcsub($grossVolume, $disbursedVolume, 2);
+            $ledger = $this->feeCalculator->summarizeMerchantLedger($lockedMerchant);
+            $availableBalance = $ledger['available_balance'];
 
             if (bccomp($availableBalance, '0.00', 2) <= 0) {
                 return [
@@ -515,6 +491,10 @@ class DashboardController extends Controller
             default => $trx->payment_method ? 'Kartu Kredit/Debit' : 'Sandbox Method',
         };
 
+        $fee = $trx->feeBreakdown;
+        $feeAmount = $fee ? (string) $fee->total_fee_amount : '0.00';
+        $netMerchantAmount = $fee ? (string) $fee->net_merchant_amount : (string) $trx->amount;
+
         return [
             'uuid' => $trx->uuid,
             'reference' => $trx->reference,
@@ -527,6 +507,11 @@ class DashboardController extends Controller
             'payment_method_label' => $methodLabel,
             'amount' => (string) $trx->amount,
             'amount_idr' => (int) round((float) $trx->amount),
+            'fee_amount' => $feeAmount,
+            'fee_amount_idr' => (int) round((float) $feeAmount),
+            'net_merchant_amount' => $netMerchantAmount,
+            'net_merchant_amount_idr' => (int) round((float) $netMerchantAmount),
+            'fee_breakdown' => $fee ? $this->feeCalculator->formatBreakdown($fee) : null,
             'currency' => $trx->currency,
             'status' => $trx->status->value,
             'status_badge' => strtoupper($trx->status->value),

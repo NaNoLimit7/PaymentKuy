@@ -84,12 +84,14 @@ class SandboxController extends Controller
      */
     public function checkout(Request $request): JsonResponse
     {
+        $minCheckoutAmount = (int) config('payment.fees.min_checkout_amount_idr', 10000);
+
         $validated = $request->validate([
             'items' => ['required_without:custom_invoice', 'array', 'min:1'],
             'items.*.product_uuid' => ['required', 'string', 'uuid'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
             'custom_invoice' => ['required_without:items', 'array'],
-            'custom_invoice.amount' => ['required_with:custom_invoice', 'numeric', 'min:1000', 'max:1000000000'],
+            'custom_invoice.amount' => ['required_with:custom_invoice', 'numeric', "min:{$minCheckoutAmount}", 'max:1000000000'],
             'custom_invoice.notes' => ['nullable', 'string', 'max:255'],
             'custom_invoice.invoice_number' => ['nullable', 'string', 'max:50'],
             'customer_name' => ['nullable', 'string', 'max:150'],
@@ -106,7 +108,7 @@ class SandboxController extends Controller
         $merchant = $this->authService->resolveSandboxMerchant();
         $customer = $this->resolveGuestCustomer($request, $validated);
 
-        $result = DB::transaction(function () use ($merchant, $customer, $validated): array {
+        $result = DB::transaction(function () use ($merchant, $customer, $validated, $minCheckoutAmount): array {
             if (! empty($validated['custom_invoice'])) {
                 $invoice = $validated['custom_invoice'];
                 $requestedNumber = isset($invoice['invoice_number']) ? trim((string) $invoice['invoice_number']) : '';
@@ -194,6 +196,14 @@ class SandboxController extends Controller
                     'product' => $product,
                     'quantity' => $qty,
                     'subtotal' => $subtotal,
+                ];
+            }
+
+            if (bccomp($totalAmount, number_format($minCheckoutAmount, 2, '.', ''), 2) < 0) {
+                return [
+                    'error' => response()->json([
+                        'message' => 'Minimum total checkout adalah Rp '.number_format($minCheckoutAmount, 0, ',', '.').'.',
+                    ], 422),
                 ];
             }
 
@@ -435,9 +445,10 @@ class SandboxController extends Controller
                 return response()->json(['message' => 'transaction_expired'], 422);
             }
 
-            $trx->refresh()->load(['order.merchant', 'order.customer', 'order.orderItems', 'paymentToken', 'blockchainReceipt']);
+            $trx->refresh()->load(['order.merchant', 'order.customer', 'order.orderItems', 'paymentToken', 'blockchainReceipt', 'feeBreakdown']);
 
             $receipt = $trx->blockchainReceipt;
+            $fee = $trx->feeBreakdown;
             $anchored = false;
 
             if ($receipt) {
@@ -454,6 +465,15 @@ class SandboxController extends Controller
                 'transaction_reference' => $trx->reference,
                 'order_number' => $trx->order->order_number,
                 'amount' => (string) $trx->amount,
+                'gross_amount' => (string) $trx->amount,
+                'total_fee' => $fee ? (string) $fee->total_fee_amount : '0.00',
+                'net_merchant_amount' => $fee ? (string) $fee->net_merchant_amount : (string) $trx->amount,
+                'fee_breakdown' => $fee ? [
+                    'mdr_amount' => (string) $fee->mdr_amount,
+                    'mdr_ppn_amount' => (string) $fee->mdr_ppn_amount,
+                    'platform_fee_amount' => (string) $fee->platform_gross_fee,
+                    'platform_ppn_amount' => (string) $fee->platform_ppn_amount,
+                ] : null,
                 'currency' => $trx->currency,
                 'payment_method' => $trx->payment_method,
                 'payment_channel' => $trx->payment_channel,

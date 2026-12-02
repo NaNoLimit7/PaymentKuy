@@ -72,6 +72,11 @@ class Merchant extends Model
         return $this->hasMany(Settlement::class);
     }
 
+    public function feeBreakdowns(): HasMany
+    {
+        return $this->hasMany(TransactionFeeBreakdown::class);
+    }
+
     public function webhookLogs(): HasMany
     {
         return $this->hasMany(WebhookLog::class);

@@ -22,4 +22,33 @@ return [
         'contract_address' => env('RECEIPT_CONTRACT_ADDRESS'),
         'signer_address' => env('RECEIPT_SIGNER_ADDRESS'),
     ],
+
+    'fees' => [
+        'min_checkout_amount_idr' => 10000,
+        'ppn_rate' => '0.11',
+        'platform_margin_rate' => '0.003',
+        'estimated_gas_fee_idr' => 75,
+        'channels' => [
+            'qris' => [
+                'mdr_rate' => '0.007',
+                'mdr_fixed' => '0.00',
+                'platform_admin' => '500.00',
+            ],
+            'ewallet' => [
+                'mdr_rate' => '0.020',
+                'mdr_fixed' => '0.00',
+                'platform_admin' => '500.00',
+            ],
+            'va' => [
+                'mdr_rate' => '0.000',
+                'mdr_fixed' => '4000.00',
+                'platform_admin' => '1000.00',
+            ],
+            'card' => [
+                'mdr_rate' => '0.029',
+                'mdr_fixed' => '2000.00',
+                'platform_admin' => '1000.00',
+            ],
+        ],
+    ],
 ];
